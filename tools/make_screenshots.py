@@ -205,6 +205,34 @@ def shot_scope() -> None:
     win._on_close()
 
 
+def shot_bank() -> None:
+    """Бюджет голосового банка: окно живёт, потом снимается."""
+    import logging_setup
+
+    logging_setup.setup(ROOT / "logs", level="ERROR", file=False)
+    import ui_bank
+
+    win = ui_bank.BankWindow()
+    win.update()
+    _pump(win.update, WARMUP)
+    snap(int(win.wm_frame(), 16), "08-bank")
+    win.destroy()
+
+
+def shot_plan() -> None:
+    """План банка: три панели, логарифмическая шкала включена."""
+    import logging_setup
+
+    logging_setup.setup(ROOT / "logs", level="ERROR", file=False)
+    import ui_plan
+
+    win = ui_plan.PlanWindow()
+    win.update()
+    _pump(win.update, WARMUP)
+    snap(int(win.wm_frame(), 16), "09-plan")
+    win.destroy()
+
+
 def _args() -> argparse.Namespace:
     """Параметры окна: точки идут потоком, чтобы снимок был живым."""
     return argparse.Namespace(
@@ -313,6 +341,8 @@ SHOTS = {
     "wx": ("wxPython", shot_wx),
     "one": ("Один график: оригинал, искажение и разница", shot_one),
     "scope": ("Осциллограф", shot_scope),
+    "bank": ("Бюджет голосового банка", shot_bank),
+    "plan": ("План голосового банка", shot_plan),
     "plotly": ("Интерактивный plotly", shot_plotly),
     "live": ("Живой график в браузере", shot_live),
 }

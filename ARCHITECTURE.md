@@ -44,6 +44,10 @@
 | `ui_qt` | окно №2: PyQt6 + `FigureCanvasQTAgg`, нативные сигналы | `session_controller`, `chart_render`, `chart_grid`, `ui_dpi`, `chart_live` |
 | `ui_wx` | окно №3: wxPython + `FigureCanvasWxAgg`, sizer-раскладка | `session_controller`, `chart_render`, `chart_grid`, `ui_dpi`, `chart_live` |
 | `chart_bank` | столбики бюджета голосового банка: 4 варианта × 3 кодека, линия 1 МБ, лог. шкала | numpy, matplotlib, `theme`, `chart_render` |
+| `bank_plan` | архитектура из сравнения: слои гибрида, бюджеты, таблица смещений, сроки, список проверок на железе | — |
+| `chart_plan` | три панели: цена против сроков, стопка слоёв, стык 12 мс | numpy, matplotlib, `theme`, `chart_render`, `bank_plan`, `bank_crossfade` |
+| `ui_plan` | окно «план банка»: canvas, галочки «лог. шкала» и «слой 3: морфемы» | `chart_plan`, `bank_plan`, `theme`, `ui_dpi` |
+| `bank_crossfade` | расчёт комб-фильтрации на стыке: статичный Hann против выравнивания по питчу | numpy |
 | `ui_bank` | окно с графиком бюджета: canvas в рамке, галочка «логарифмическая шкала», подпись-вывод | `chart_bank`, `theme`, `ui_dpi` |
 | `ui_scope` | осциллограф: три панели, общий селектор искажения, свой зум и прокрутка на каждой | `chart_model`, `ui_dpi`, `theme` |
 | `ui_dashboard` | совместимый вход `--dashboard` в то же окно, что и `--scope`: реэкспорт `ui_scope`, без второй реализации | `ui_scope` |

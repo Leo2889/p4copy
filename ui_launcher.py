@@ -168,6 +168,8 @@ class Launcher(tk.Tk):
                    command=self.open_dashboard).pack(side="left", padx=6)
         ttk.Button(tools, text="Бюджет банка (TTS)",
                    command=self.open_bank).pack(side="left")
+        ttk.Button(tools, text="План банка (TTS)",
+                   command=self.open_plan).pack(side="left", padx=(6, 0))
         ttk.Label(tools, textvariable=self.var_interactive, style="Sub.TLabel").pack(
             side="left", padx=(10, 0))
         ttk.Label(tools, textvariable=self.var_reload, style="Sub.TLabel").pack(
@@ -296,6 +298,14 @@ class Launcher(tk.Tk):
             LOG.info("Бюджет банка: окно с графиком запущено")
         except Exception as exc:  # noqa: BLE001
             LOG.error("Бюджет банка не запустился: {}", exc)
+
+    def open_plan(self) -> None:
+        """График плана голосового банка (ui_plan)."""
+        try:
+            subprocess.Popen([sys.executable, "-m", "ui_plan"], cwd=str(ROOT))
+            LOG.info("План банка: окно с тремя панелями запущено")
+        except Exception as exc:  # noqa: BLE001
+            LOG.error("План банка не запустился: {}", exc)
 
     def show_interactive(self) -> None:
         """Строит интерактивный график и открывает его в браузере."""

@@ -221,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="какой модуль перезагружать")
     p.add_argument("--bank", action="store_true",
                    help="график бюджета голосового банка: варианты против 1 МБ Flash")
+    p.add_argument("--plan", action="store_true",
+                   help="план голосового банка: цена против сроков, слои гибрида, стык 12 мс")
     p.add_argument("--scope", "--dashboard", dest="scope", action="store_true",
                    help="окно-осциллограф: три графика, линия дописывается, вид не сбрасывается")
     p.add_argument("--ml-compare", action="store_true",
@@ -245,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.bank:
         from ui_bank import main as bank_main
         return bank_main()
+    if args.plan:
+        from ui_plan import main as plan_main
+        return plan_main()
 
     if args.scope:
         from ui_scope import main as scope_main

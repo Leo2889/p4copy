@@ -36,11 +36,15 @@ import matplotlib                                                # noqa: E402
 
 matplotlib.use("Agg", force=True)          # проверки идут без окон
 import numpy as np                                              # noqa: E402
+from matplotlib.backends.backend_agg import FigureCanvasAgg      # noqa: E402
 from matplotlib.figure import Figure                             # noqa: E402
 
 import chart_data as dm                                          # noqa: E402
 import chart_grid                                                # noqa: E402
+import bank_crossfade                                            # noqa: E402
+import bank_plan                                                 # noqa: E402
 import chart_bank
+import chart_plan                                                # noqa: E402
 import chart_live                                                # noqa: E402
 import signal_ml                                                 # noqa: E402
 import theme                                                     # noqa: E402
@@ -283,6 +287,88 @@ def test_bank_chart() -> str:
     return "12 столбиков, фразы 1,21 МБ, в ADPCM влезает 1 из 4"
 
 
+def test_bank_plan() -> str:
+    """Архитектура из §7: слои дают 504 КБ — ровно как в тексте сравнения."""
+    assert bank_plan.total_kb(bank_plan.OPUS16) == _near(504.0), (
+        f"слои 0–2 дают {bank_plan.total_kb(bank_plan.OPUS16):.0f} КБ вместо 504"
+    )
+    assert bank_plan.total_kb(bank_plan.OPUS12) == _near(378.0), "Opus 12 считается неверно"
+    assert bank_plan.total_kb(bank_plan.OPUS16, with_morphs=True) == _near(674.0), (
+        "слой морфем не добавляется"
+    )
+    assert bank_plan.gsm_kb(bank_plan.OPUS16) == _near(160.0), "GSM-слой не 160 КБ"
+    assert _near(bank_plan.gsm_kb(bank_plan.AMR_NB)) == _near(47.5), (
+        "AMR-NB для модема считается неверно"
+    )
+    assert bank_plan.units_total() == 300, f"единиц {bank_plan.units_total()}, ожидали 300"
+    assert abs(bank_plan.offsets_kb() - 2.34) < 0.02, "таблица смещений не 8 байт на единицу"
+    assert bank_plan.fits(), "гибрид не влезает в бюджет — а по тексту влезает"
+
+    # Главный аргумент сравнения: гибрид дешевле дифонов и в размере, и в сроках.
+    assert bank_plan.diphones_kb() > bank_plan.total_kb(), "дифоны оказались дешевле гибрида"
+    weeks_hybrid = bank_plan.weeks("E")
+    weeks_diphones = bank_plan.weeks("D")
+    assert weeks_hybrid[1] < weeks_diphones[0], (
+        f"сроки пересекаются: {weeks_hybrid} против {weeks_diphones}"
+    )
+
+    # Панели графика: три оси, стопка по слоям, повторная отрисовка не плодит столбики.
+    fig = Figure(figsize=(10, 6), dpi=80)
+    FigureCanvasAgg(fig)
+    ax_cost, ax_layers, ax_seam = chart_plan.draw(fig)
+    assert len(fig.axes) == 3, f"панелей {len(fig.axes)}, ожидали 3"
+    assert len(ax_layers.patches) == 3, f"слоёв на графике {len(ax_layers.patches)}"
+    assert len(ax_cost.collections) == len(chart_plan.bank_plan.VARIANTS), "не все варианты нанесены"
+    assert len(ax_seam.lines) >= 2, "на панели стыка нет двух кривых"
+
+    chart_plan.draw(fig, with_morphs=True)
+    assert len(ax_layers.patches) == 4, "слой морфем не появился на графике"
+    assert len(fig.axes) == 3, "перерисовка плодит оси"
+
+    # Подписи вариантов не должны лежать друг на друге — это проверялось глазами
+    # на скриншоте, а теперь проверяется по рамкам текста.
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    boxes = [t.get_window_extent(renderer) for t in ax_cost.texts if t.get_text().strip()]
+    overlaps = 0
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            a, b = boxes[i], boxes[j]
+            if min(a.x1, b.x1) - max(a.x0, b.x0) > 2 and min(a.y1, b.y1) - max(a.y0, b.y0) > 2:
+                overlaps += 1
+    assert overlaps == 0, f"подписи наложились: {overlaps} пар"
+    return f"слои 504 КБ, GSM 160 КБ, единиц 300, подписи не наложились ({len(boxes)})"
+
+
+def test_bank_crossfade() -> str:
+    """§8.2: статичный Hann съедает стык, выравнивание по питчу его возвращает."""
+    worst = bank_crossfade.analyse(0.5)
+    mild = bank_crossfade.analyse(0.25)
+
+    assert worst["static_loss_db"] < -2.0, (
+        f"провал в противофазе всего {worst['static_loss_db']:.2f} дБ"
+    )
+    assert worst["aligned_loss_db"] > -0.8, (
+        f"выравнивание не восстановило уровень: {worst['aligned_loss_db']:.2f} дБ"
+    )
+    assert worst["recovered_db"] > 2.0, (
+        f"выигрыш выравнивания {worst['recovered_db']:.2f} дБ — слишком мал"
+    )
+    assert worst["static_loss_db"] < mild["static_loss_db"], (
+        "провал не зависит от сдвига фазы — модель не считает фазу"
+    )
+
+    data = bank_crossfade.waves()
+    overlap = data["window"]
+    samples = int(overlap[1] - overlap[0])
+    assert samples == int(bank_crossfade.SR * bank_crossfade.OVERLAP_MS / 1000), (
+        f"перекрытие {samples} сэмплов вместо 12 мс"
+    )
+    assert data["static"].size == data["aligned"].size, "склейки разной длины"
+    return (f"провал {worst['static_loss_db']:.1f} дБ → {worst['aligned_loss_db']:.1f} дБ, "
+            f"возврат {worst['recovered_db']:.1f} дБ")
+
+
 # ------------------------------------------------------------ живой график
 def test_live_server() -> str:
     model = PlotModel(n_points=256, distortion=10)
@@ -394,6 +480,8 @@ def main() -> int:
     check("разница = добавленный шум", test_grid_diff_is_noise)
     check("полосы прокрутки под графиками", test_grid_strips)
     check("график бюджета банка", test_bank_chart)
+    check("план банка по слоям", test_bank_plan)
+    check("стык 12 мс: PSOLA", test_bank_crossfade)
     check("живой график в браузере", test_live_server)
     check("реестр методов", test_metric_registry)
     check("методы различают сигналы", test_metrics_discriminate)
